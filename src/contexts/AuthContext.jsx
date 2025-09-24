@@ -16,36 +16,107 @@ export function AuthProvider({ children }) {
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   const [user, setUser] = useState(null)
   const [loading, setLoading] = useState(true)
+  const [preferences, setPreferences] = useState(null)
+
+  const API_BASE_URL = process.env.REACT_APP_API_URL || 'http://localhost:5000'
 
   useEffect(() => {
     const token = localStorage.getItem("weathernow_token")
-    const userData = localStorage.getItem("weathernow_user")
-
-    if (token && userData) {
-      setIsAuthenticated(true)
-      setUser(JSON.parse(userData))
+    
+    if (token) {
+      // Verify token with backend
+      verifyToken(token)
+    } else {
+      setLoading(false)
     }
-    setLoading(false)
   }, [])
+
+  const verifyToken = async (token) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/verify`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success) {
+          setIsAuthenticated(true)
+          setUser(data.data.user)
+          // Get user preferences
+          await fetchUserPreferences(token)
+        } else {
+          // Token is invalid, remove it
+          localStorage.removeItem("weathernow_token")
+          localStorage.removeItem("weathernow_user")
+        }
+      } else {
+        // Token verification failed
+        localStorage.removeItem("weathernow_token")
+        localStorage.removeItem("weathernow_user")
+      }
+    } catch (error) {
+      console.error('Token verification failed:', error)
+      localStorage.removeItem("weathernow_token")
+      localStorage.removeItem("weathernow_user")
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const fetchUserPreferences = async (token) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/auth/profile`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      if (response.ok) {
+        const data = await response.json()
+        if (data.success) {
+          setPreferences(data.data.preferences)
+        }
+      }
+    } catch (error) {
+      console.error('Failed to fetch preferences:', error)
+    }
+  }
 
   const login = async (email, password) => {
     try {
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const response = await fetch(`${API_BASE_URL}/api/auth/login`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email, password })
+      })
 
-      // Mock authentication - in real app, validate against backend
-      const userData = { email, name: email.split("@")[0] }
-      const token = "mock_jwt_token_" + Date.now()
+      const data = await response.json()
 
-      localStorage.setItem("weathernow_token", token)
-      localStorage.setItem("weathernow_user", JSON.stringify(userData))
+      if (data.success) {
+        const { user: userData, token, preferences: userPreferences } = data.data
 
-      setIsAuthenticated(true)
-      setUser(userData)
+        localStorage.setItem("weathernow_token", token)
+        localStorage.setItem("weathernow_user", JSON.stringify(userData))
 
-      return { success: true }
+        setIsAuthenticated(true)
+        setUser(userData)
+        setPreferences(userPreferences)
+
+        return { success: true }
+      } else {
+        return { success: false, error: data.error || "Login failed" }
+      }
     } catch (error) {
-      return { success: false, error: "Login failed" }
+      console.error('Login error:', error)
+      return { success: false, error: "Network error. Please try again." }
     }
   }
 
@@ -55,38 +126,144 @@ export function AuthProvider({ children }) {
         return { success: false, error: "Passwords do not match" }
       }
 
-      // Simulate API call
-      await new Promise((resolve) => setTimeout(resolve, 1000))
+      const response = await fetch(`${API_BASE_URL}/api/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ email, password, confirmPassword, name })
+      })
 
-      const displayName = name || email.split("@")[0]
-      const userData = { email, name: displayName }
-      const token = "mock_jwt_token_" + Date.now()
+      const data = await response.json()
 
-      localStorage.setItem("weathernow_token", token)
-      localStorage.setItem("weathernow_user", JSON.stringify(userData))
+      if (data.success) {
+        const { user: userData, token } = data.data
 
-      setIsAuthenticated(true)
-      setUser(userData)
+        localStorage.setItem("weathernow_token", token)
+        localStorage.setItem("weathernow_user", JSON.stringify(userData))
 
-      return { success: true }
+        setIsAuthenticated(true)
+        setUser(userData)
+        setPreferences({
+          theme: 'light',
+          units: 'metric',
+          weather_alerts: true
+        })
+
+        return { success: true }
+      } else {
+        return { success: false, error: data.error || "Registration failed" }
+      }
     } catch (error) {
-      return { success: false, error: "Registration failed" }
+      console.error('Registration error:', error)
+      return { success: false, error: "Network error. Please try again." }
     }
   }
 
-  const logout = () => {
-    localStorage.removeItem("weathernow_token")
-    localStorage.removeItem("weathernow_user")
-    setIsAuthenticated(false)
-    setUser(null)
+  const logout = async () => {
+    try {
+      const token = localStorage.getItem("weathernow_token")
+      
+      if (token) {
+        // Notify backend about logout (optional)
+        await fetch(`${API_BASE_URL}/api/auth/logout`, {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          }
+        })
+      }
+    } catch (error) {
+      console.error('Logout error:', error)
+    } finally {
+      localStorage.removeItem("weathernow_token")
+      localStorage.removeItem("weathernow_user")
+      setIsAuthenticated(false)
+      setUser(null)
+      setPreferences(null)
+    }
+  }
+
+  const updatePreferences = async (newPreferences) => {
+    try {
+      const token = localStorage.getItem("weathernow_token")
+      
+      const response = await fetch(`${API_BASE_URL}/api/auth/preferences`, {
+        method: 'PUT',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(newPreferences)
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        setPreferences(data.data)
+        return { success: true }
+      } else {
+        return { success: false, error: data.error || "Failed to update preferences" }
+      }
+    } catch (error) {
+      console.error('Preferences update error:', error)
+      return { success: false, error: "Network error. Please try again." }
+    }
+  }
+
+  const saveWeatherSearch = async (location, latitude = null, longitude = null) => {
+    try {
+      const token = localStorage.getItem("weathernow_token")
+      
+      await fetch(`${API_BASE_URL}/api/auth/weather-search`, {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ location, latitude, longitude })
+      })
+    } catch (error) {
+      console.error('Failed to save weather search:', error)
+    }
+  }
+
+  const getWeatherHistory = async () => {
+    try {
+      const token = localStorage.getItem("weathernow_token")
+      
+      const response = await fetch(`${API_BASE_URL}/api/auth/weather-history`, {
+        method: 'GET',
+        headers: {
+          'Authorization': `Bearer ${token}`,
+          'Content-Type': 'application/json'
+        }
+      })
+
+      const data = await response.json()
+
+      if (data.success) {
+        return data.data
+      } else {
+        return []
+      }
+    } catch (error) {
+      console.error('Failed to fetch weather history:', error)
+      return []
+    }
   }
 
   const value = {
     isAuthenticated,
     user,
+    preferences,
     login,
     register,
     logout,
+    updatePreferences,
+    saveWeatherSearch,
+    getWeatherHistory,
     loading,
   }
 

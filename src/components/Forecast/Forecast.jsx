@@ -1,6 +1,7 @@
 "use client"
 import { useState, useEffect } from "react"
 import { useWeather } from "../../contexts/WeatherContext"
+import { useAuth } from "../../contexts/AuthContext"
 import { useTheme } from "../../contexts/ThemeContext"
 import ForecastCard from "./ForecastCard"
 import SearchBar from "../Weather/SearchBar"
@@ -11,6 +12,7 @@ import "./Forecast.css"
 function Forecast() {
   
   const { forecast, loading, error, fetchForecast, fetchWeatherByCity, currentWeather } = useWeather()
+  const { saveWeatherSearch } = useAuth()
   const { units, translate } = useTheme()
   const [toast, setToast] = useState(null)
   const [lastCity, setLastCity] = useState(null)
@@ -27,7 +29,7 @@ function Forecast() {
   
   const handleCitySearch = async (city) => {
     try {
-      await fetchWeatherByCity(city)
+      await fetchWeatherByCity(city, saveWeatherSearch)
       await fetchForecast(city)
       setToast({ type: "success", message: `${translate("fiveDayForecast")} loaded for ${city}` })
       setLastCity(city)

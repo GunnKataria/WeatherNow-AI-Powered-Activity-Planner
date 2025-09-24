@@ -1,6 +1,7 @@
 // Home.jsx
 import { useState, useEffect } from "react"
 import { useWeather } from "../../contexts/WeatherContext"
+import { useAuth } from "../../contexts/AuthContext"
 import { useTheme } from "../../contexts/ThemeContext"
 import WeatherCard from "../Weather/WeatherCard"
 import SearchBar from "../Weather/SearchBar"
@@ -13,6 +14,7 @@ import "./Home.css"
 
 function Home() {
   const { currentWeather, loading, error, fetchWeatherByCity, fetchWeatherByCoords } = useWeather()
+  const { saveWeatherSearch } = useAuth()
   const { units, translate } = useTheme()
   const [toast, setToast] = useState(null)
   const [locationLoading, setLocationLoading] = useState(false)
@@ -28,7 +30,7 @@ function Home() {
 
   const handleCitySearch = async (city) => {
     try {
-      await fetchWeatherByCity(city)
+      await fetchWeatherByCity(city, saveWeatherSearch)
       setToast({ type: "success", message: `Weather loaded for ${city}` })
     } catch (err) {
       setToast({ type: "error", message: err.message })

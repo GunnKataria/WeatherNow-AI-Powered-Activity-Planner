@@ -14,6 +14,8 @@ function Register() {
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState(null)
   const { register } = useAuth()
+  const [showPassword, setShowPassword] = useState(false)
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false)
 
   const handleSubmit = async (e) => {
     e.preventDefault()
@@ -26,7 +28,7 @@ function Register() {
         return
       }
 
-      const result = await register(email, password, confirmPassword)
+      const result = await register(email, password, confirmPassword, name)
       if (!result.success) {
         setToast({ type: "error", message: result.error })
       }
@@ -97,13 +99,21 @@ function Register() {
             <div className="input-with-icon">
               <span className="input-icon">🔒</span>
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 id="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 placeholder="Create a password"
               />
+              <button
+                type="button"
+                className="toggle-password"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? "🙈" : "👁️"}
+              </button>
             </div>
           </div>
 
@@ -112,13 +122,21 @@ function Register() {
             <div className="input-with-icon">
               <span className="input-icon">🔒</span>
               <input
-                type="password"
+                type={showConfirmPassword ? "text" : "password"}
                 id="confirmPassword"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
                 required
                 placeholder="Confirm your password"
               />
+              <button
+                type="button"
+                className="toggle-password"
+                onClick={() => setShowConfirmPassword((v) => !v)}
+                aria-label={showConfirmPassword ? "Hide password" : "Show password"}
+              >
+                {showConfirmPassword ? "🙈" : "👁️"}
+              </button>
             </div>
           </div>
 

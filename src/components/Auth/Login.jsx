@@ -15,6 +15,7 @@ function Login() {
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState(null)
+  const [showPassword, setShowPassword] = useState(false)
 
   
   useEffect(() => {
@@ -94,13 +95,21 @@ function Login() {
             <div className="input-with-icon">
               <span className="input-icon">🔒</span>
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 id="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 required
                 placeholder="Enter your password"
               />
+              <button
+                type="button"
+                className="toggle-password"
+                onClick={() => setShowPassword((v) => !v)}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+              >
+                {showPassword ? "🙈" : "👁️"}
+              </button>
             </div>
           </div>
 

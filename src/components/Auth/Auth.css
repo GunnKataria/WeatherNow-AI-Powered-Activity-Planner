@@ -123,12 +123,27 @@ html, body, #root {
 .input-with-icon input {
   width: 100%;
   padding-left: 56px !important;  
-  padding-right: 16px;
+  padding-right: 48px; /* space for eye toggle */
   height: 48px;
   border-radius: 8px;
   border: 1px solid var(--border-color);
   font-size: 1rem;
   box-sizing: border-box;
+}
+
+/* Eye toggle inside password input */
+.toggle-password {
+  position: absolute;
+  right: 12px;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--text-secondary);
+}
+.toggle-password:focus {
+  outline: none;
 }
 
 
@@ -250,6 +265,7 @@ html, body, #root {
   .input-with-icon input {
     height: 40px;
     font-size: 0.9rem;
+    padding-right: 44px; /* maintain space for eye */
   }
   .auth-button,
   .social-button {

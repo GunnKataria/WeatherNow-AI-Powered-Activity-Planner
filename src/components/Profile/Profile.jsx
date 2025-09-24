@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import React, { useState, useEffect } from "react"
 import { useAuth } from "../../contexts/AuthContext"
 import { useCalendar } from "../../contexts/CalendarContext"
 import { useTheme } from "../../contexts/ThemeContext"
@@ -9,12 +9,14 @@ import Toast from "../UI/Toast"
 import "./Profile.css"
 
 function Profile() {
-  const { user } = useAuth()
+  const { user, logout, preferences, updatePreferences } = useAuth()
   const { isAuthorized, authorizeCalendar, signOutFromCalendar, gapiLoaded, gisLoaded } = useCalendar()
   const { theme, units, language } = useTheme()
   const { recentSearches } = useWeather()
   const [toast, setToast] = useState(null)
   const { translate } = useTheme()
+  const [weatherHistory, setWeatherHistory] = useState([])
+  const [loadingHistory, setLoadingHistory] = useState(false)
 
   const handleConnectCalendar = async () => {
     if (!gapiLoaded || !gisLoaded) {
@@ -46,6 +48,34 @@ function Profile() {
     return isAuthorized ? "Connected" : "Not connected"
   }
 
+  const handleLogout = async () => {
+    try {
+      await logout()
+      setToast({ type: "success", message: "Logged out successfully" })
+    } catch (error) {
+      setToast({ type: "error", message: "Failed to logout" })
+    }
+  }
+
+  const { getWeatherHistory } = useAuth()
+
+  const loadWeatherHistory = async () => {
+    setLoadingHistory(true)
+    try {
+      const history = await getWeatherHistory()
+      setWeatherHistory(history)
+    } catch (error) {
+      console.error('Failed to load weather history:', error)
+    } finally {
+      setLoadingHistory(false)
+    }
+  }
+
+  // Load weather history on component mount
+  useEffect(() => {
+    loadWeatherHistory()
+  }, [])
+
   return (
     <div className="profile-container">
       <div className="profile-header">
@@ -71,8 +101,23 @@ function Profile() {
               </div>
               <div className="detail-item">
                 <span className="detail-label">{translate("memSince")}</span>
-                <span className="detail-value">{new Date().toLocaleDateString()}</span>
+                <span className="detail-value">
+                  {user?.created_at ? new Date(user.created_at).toLocaleDateString() : "Unknown"}
+                </span>
               </div>
+              {user?.last_login && (
+                <div className="detail-item">
+                  <span className="detail-label">Last Login</span>
+                  <span className="detail-value">
+                    {new Date(user.last_login).toLocaleString()}
+                  </span>
+                </div>
+              )}
+            </div>
+            <div className="profile-actions">
+              <button className="logout-button" onClick={handleLogout}>
+                Logout
+              </button>
             </div>
           </div>
         </div>
@@ -108,16 +153,64 @@ function Profile() {
           <div className="card-content">
             <div className="preference-item">
               <span className="preference-label">{translate("theme")}</span>
-              <span className="preference-value">{theme === "light" ? "Light Mode" : "Dark Mode"}</span>
+              <span className="preference-value">
+                {preferences?.theme === "light" ? "Light Mode" : "Dark Mode"}
+              </span>
             </div>
             <div className="preference-item">
               <span className="preference-label">{translate("tempUnit")}</span>
-              <span className="preference-value">{units === "celsius" ? "Celsius (°C)" : "Fahrenheit (°F)"}</span>
+              <span className="preference-value">
+                {preferences?.units === "metric" ? "Celsius (°C)" : "Fahrenheit (°F)"}
+              </span>
             </div>
             <div className="preference-item">
               <span className="preference-label">{translate("language")}</span>
               <span className="preference-value">{language === "en" ? "English" : "German"}</span>
             </div>
+            <div className="preference-item">
+              <span className="preference-label">Default Location</span>
+              <span className="preference-value">
+                {preferences?.default_location || "Not set"}
+              </span>
+            </div>
+            <div className="preference-item">
+              <span className="preference-label">Weather Alerts</span>
+              <span className="preference-value">
+                {preferences?.weather_alerts ? "Enabled" : "Disabled"}
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="profile-card weather-history">
+          <div className="card-header">
+            <h2>Weather Search History</h2>
+            <button 
+              className="refresh-button" 
+              onClick={loadWeatherHistory}
+              disabled={loadingHistory}
+            >
+              {loadingHistory ? "Loading..." : "Refresh"}
+            </button>
+          </div>
+          <div className="card-content">
+            {weatherHistory.length > 0 ? (
+              <ul className="weather-history-list">
+                {weatherHistory.map((search, index) => (
+                  <li key={index} className="weather-history-item">
+                    <span className="search-icon">📍</span>
+                    <div className="search-details">
+                      <span className="search-location">{search.location}</span>
+                      <span className="search-date">
+                        {new Date(search.searched_at).toLocaleString()}
+                      </span>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="no-history">No weather search history available</p>
+            )}
           </div>
         </div>
 

@@ -3,9 +3,27 @@ services:
   frontend:
     build:
       context: .
-      dockerfile: Dockerfile_Frontend # Dein Frontend-Dockerfile!
+      dockerfile: Dockerfile_Frontend
     ports:
-      - "3000:80"  # oder wie du es bisher hast
+      - "3000:80"
+    depends_on:
+      - backend
+    environment:
+      - REACT_APP_API_URL=http://localhost:5000
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    volumes:
+      - ./backend/database:/app/database
+    environment:
+      - NODE_ENV=production
+      - PORT=5000
+      - JWT_SECRET=weathernow-super-secret-jwt-key-2024
+      - FRONTEND_URL=http://localhost:3000
 
   proxy:
     build:
@@ -14,4 +32,4 @@ services:
     ports:
       - "4000:4000"
     environment:
-      - GEMINI_API_KEY=AIzaSyCvCr2P_XFkMG4iVAIQTlUWGfXndN8ktUc
+      - GEMINI_API_KEY=AIzaSyA7fGeWVVeAhzBZ79fylhwMLI7Fr7Sgy5E

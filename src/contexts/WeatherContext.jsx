@@ -23,7 +23,7 @@ export function WeatherProvider({ children }) {
 
   const API_KEY = "fc254cdf610244807748e4e5ebe32615"
 
-  const fetchWeatherByCity = async (city) => {
+  const fetchWeatherByCity = async (city, saveToBackend = null) => {
     setLoading(true)
     setError(null)
     try {
@@ -36,10 +36,19 @@ export function WeatherProvider({ children }) {
       const data = await response.json()
       setCurrentWeather(data)
 
-      // Add to recent searches
+      // Add to recent searches (local storage)
       const newRecentSearches = [city, ...recentSearches.filter((s) => s !== city)].slice(0, 5)
       setRecentSearches(newRecentSearches)
       localStorage.setItem("weathernow_recent_searches", JSON.stringify(newRecentSearches))
+
+      // Save to backend if user is authenticated and saveToBackend function is provided
+      if (saveToBackend && typeof saveToBackend === 'function') {
+        try {
+          await saveToBackend(city, data.coord?.lat, data.coord?.lon)
+        } catch (authError) {
+          console.log('Failed to save weather search to backend:', authError)
+        }
+      }
 
       // Reset forecast for new city!
       setForecast(null)
